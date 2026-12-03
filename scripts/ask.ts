@@ -47,6 +47,7 @@ const result = await answer(
     llm: createOpenRouterClient({ apiKey, title: "llm-eval-harness" }),
     store: createFixtureStore(),
     model,
+    reasoningEffort: "minimal",
     retrieval: { k: Number(args.k), minScore: Number(args["min-score"]) },
   },
 );

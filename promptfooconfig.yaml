@@ -17,7 +17,7 @@ providers:
       temperature: 0
       maxTokens: 600
       # gemini-3.5-flash always reasons and counts it against maxTokens; at the default effort
-      # it spent ~500 tokens reasoning per call, which truncated answers and cost 10x more.
+      # it spent ~500 tokens reasoning per call, cost about twice as much and cut an answer short.
       reasoningEffort: minimal
 
 defaultTest:
