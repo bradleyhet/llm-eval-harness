@@ -30,7 +30,14 @@ export interface ChatRequest {
   toolChoice?: "auto" | "none";
   temperature?: number;
   maxTokens?: number;
+  /**
+   * OpenRouter's `reasoning.effort`. Reasoning models count reasoning tokens against
+   * `max_tokens`, and some (gemini-3.5-flash) cannot turn reasoning off, only down.
+   */
+  reasoningEffort?: ReasoningEffort;
 }
+
+export type ReasoningEffort = "minimal" | "low" | "medium" | "high";
 
 export interface Usage {
   promptTokens: number;
@@ -114,6 +121,7 @@ export function createOpenRouterClient(opts: OpenRouterOptions): LlmClient {
         usage: { include: true },
       };
       if (req.maxTokens !== undefined) body.max_tokens = req.maxTokens;
+      if (req.reasoningEffort !== undefined) body.reasoning = { effort: req.reasoningEffort };
       if (req.tools && req.tools.length > 0) {
         body.tools = req.tools;
         body.tool_choice = req.toolChoice ?? "auto";

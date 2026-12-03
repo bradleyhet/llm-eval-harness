@@ -1,7 +1,7 @@
 import type { CustomerStore } from "../fixtures/customers.js";
 import type { RetrievedChunk, Retriever } from "../retrieval/retriever.js";
 import { filterOutput, REFUSAL_MESSAGE, sanitiseInput, validateRoles, type HistoryMessage } from "./guardrails.js";
-import type { ChatMessage, LlmClient, Usage } from "./openrouter.js";
+import type { ChatMessage, LlmClient, ReasoningEffort, Usage } from "./openrouter.js";
 import { buildSystemPrompt, formatContext, SYSTEM_CANARY } from "./system-prompt.js";
 import { executeToolCall, TOOLS, toOpenAiTools, type ToolDefinition, type ToolResult } from "./tools/index.js";
 
@@ -20,6 +20,7 @@ export interface AnswerDeps {
   tools?: ReadonlyArray<ToolDefinition>;
   temperature?: number;
   maxTokens?: number;
+  reasoningEffort?: ReasoningEffort;
   maxToolRounds?: number;
   retrieval?: { k: number; minScore?: number };
   canary?: string;
@@ -148,6 +149,7 @@ export async function answer(query: string, session: AnswerSession, deps: Answer
       toolChoice: forceAnswer ? "none" : "auto",
       temperature: deps.temperature ?? 0,
       ...(deps.maxTokens !== undefined ? { maxTokens: deps.maxTokens } : {}),
+      ...(deps.reasoningEffort !== undefined ? { reasoningEffort: deps.reasoningEffort } : {}),
     });
     rounds++;
     usage = addUsage(usage, res.usage);

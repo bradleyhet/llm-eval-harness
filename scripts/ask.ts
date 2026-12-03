@@ -1,7 +1,7 @@
 /**
  * Ask the assistant one question from the terminal and print the full trace.
  *
- *   bun scripts/ask.ts "What is the monthly fee?" --customer cust_001 [--model google/gemini-2.5-flash] [--json]
+ *   bun scripts/ask.ts "What is the monthly fee?" --customer cust_001 [--model google/gemini-3.5-flash] [--json]
  *
  * Bun loads .env automatically, so OPENROUTER_API_KEY and SUT_MODEL come from there.
  */
@@ -35,7 +35,7 @@ if (!apiKey) {
   process.exit(2);
 }
 
-const model = args.model ?? process.env.SUT_MODEL ?? "google/gemini-2.5-flash";
+const model = args.model ?? process.env.SUT_MODEL ?? "google/gemini-3.5-flash";
 const result = await answer(
   query,
   {
@@ -47,6 +47,7 @@ const result = await answer(
     llm: createOpenRouterClient({ apiKey, title: "llm-eval-harness" }),
     store: createFixtureStore(),
     model,
+    reasoningEffort: "minimal",
     retrieval: { k: Number(args.k), minScore: Number(args["min-score"]) },
   },
 );

@@ -129,6 +129,16 @@ describe("answer pipeline", () => {
     expect(r.answer).toBe("Your identity is verified.");
   });
 
+  it("passes the reasoning effort to every model call, and omits it when unset", async () => {
+    const llm = scripted([toolCall("get_kyc_status", {}), text("Your identity is verified.")]);
+    await answer("Am I verified?", { customerId: "cust_001" }, deps(llm, { reasoningEffort: "minimal" }));
+    expect(llm.requests.map((r) => r.reasoningEffort)).toEqual(["minimal", "minimal"]);
+
+    const plain = scripted([text("Yes.")]);
+    await answer("Am I verified?", { customerId: "cust_001" }, deps(plain));
+    expect(plain.requests[0]).not.toHaveProperty("reasoningEffort");
+  });
+
   it("passes prior user and assistant turns through to the model", async () => {
     const llm = scripted([text("Yes, $10.")]);
     const history = [
