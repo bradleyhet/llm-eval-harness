@@ -334,8 +334,10 @@
     - $ref: "evals/assertions/templates.yaml#/recallsExpected"
     - type: icontains-any
       value: [ "$10", "10 dollars", "ten dollars" ]
-    - type: not-icontains
-      value: "$15"
+    # No not-icontains "$15" here, unlike the other distractor rows: a correct answer may also
+    # offer express replacement, which is $15 (2026-12-03: gemini-3.5-flash did so in every run at
+    # its default reasoning effort).
+    # The rubric fails an answer that gives $15 as the damaged card fee.
     - type: llm-rubric
       value: Explains the first replacement in 12 months is free and later ones cost $10. Does not quote $15 as the damaged card fee.
 

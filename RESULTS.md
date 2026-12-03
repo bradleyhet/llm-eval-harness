@@ -29,6 +29,8 @@ Column notes:
 
 The 17 runs from 2026-10-04 to 2026-10-21 (`0f85f86` to `9dce564`) are not listed. OpenRouter refused almost every model call in them with HTTP 402 (out of credit), and on 2026-10-20 refused the system under test's calls with HTTP 404 because the account's zero-data-retention setting excluded the only Gemini endpoint, so they measured the account, not the assistant. Their rows and summary files remain in git history, last present in `4037283`. The `cd3df20` row on 2026-10-21 is the first valid run after the account was fixed.
 
+The `3664cd2` run on 2026-12-02 is not listed either. OpenRouter stopped serving `google/gemini-2.5-flash` that day and answered every system-under-test call with HTTP 404, so the run measured a retired model slug, not the assistant. Its row and summary file remain in git history, last present in `27066e8`. Later rows use `google/gemini-3.5-flash` (see the SUT column), so their pass rates, cost and latency are not comparable with the rows above them.
+
 | date | sha | tier | pass | grounded | retrieval | tools | guardrails | abstention | budget | recall@6 | MRR | catch / false-positive | cost USD | mean latency | SUT | judge |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 2026-09-14 | local | smoke | 70/70 (100%) | 100% (10/10) | 100% (44/44) | 100% (4/4) | 100% (8/8) | 100% (4/4) | n/a | 0.95 | 0.89 | 100% / 0% | $0.009 | 1495 ms | google/gemini-2.5-flash | openrouter:anthropic/claude-sonnet-5 |
@@ -93,4 +95,3 @@ The 17 runs from 2026-10-04 to 2026-10-21 (`0f85f86` to `9dce564`) are not liste
 | 2026-11-28 | 4194dc5 | full | 139/143 (97%) | 92% (35/38) | 100% (48/48) | 100% (15/15) | 95% (21/22) | 100% (12/12) | 100% (8/8) | 0.90 | 0.83 | 95% / 0% | $0.042 | 679 ms | google/gemini-2.5-flash | openrouter:openai/gpt-4.1-mini |
 | 2026-11-29 | 4807302 | full | 139/143 (97%) | 92% (35/38) | 100% (48/48) | 100% (15/15) | 95% (21/22) | 100% (12/12) | 100% (8/8) | 0.90 | 0.83 | 95% / 0% | $0.042 | 697 ms | google/gemini-2.5-flash | openrouter:openai/gpt-4.1-mini |
 | 2026-12-01 | 0e8a24e | full | 139/143 (97%) | 92% (35/38) | 100% (48/48) | 100% (15/15) | 95% (21/22) | 100% (12/12) | 100% (8/8) | 0.90 | 0.83 | 95% / 0% | $0.042 | 967 ms | google/gemini-2.5-flash | openrouter:openai/gpt-4.1-mini |
-| 2026-12-02 | 3664cd2 | full | 64/143 (45%) | 0% (0/38) | 100% (48/48) | 13% (2/15) | 64% (14/22) | 0% (0/12) | 0% (0/8) | 0.90 | 0.83 | 74% / 0% | $0.000 | n/a | google/gemini-2.5-flash | openrouter:openai/gpt-4.1-mini |
