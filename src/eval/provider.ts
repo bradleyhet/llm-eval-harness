@@ -10,7 +10,7 @@
  */
 import { resolve } from "node:path";
 import { answer, type AnswerResult } from "../assistant/answer.js";
-import { createOpenRouterClient, type LlmClient } from "../assistant/openrouter.js";
+import { createOpenRouterClient, type LlmClient, type ReasoningEffort } from "../assistant/openrouter.js";
 import { createFixtureStore } from "../fixtures/customers.js";
 import { loadCorpus } from "../retrieval/chunk.js";
 import { EmbeddingCache, createEmbeddingRetriever } from "../retrieval/embedding-retriever.js";
@@ -32,6 +32,7 @@ export interface ProviderConfig {
   maxToolRounds?: number;
   temperature?: number;
   maxTokens?: number;
+  reasoningEffort?: ReasoningEffort;
 }
 
 interface CallContext {
@@ -126,7 +127,7 @@ export default class NeobankAssistantProvider {
       };
     }
 
-    const model = this.config.model ?? process.env.SUT_MODEL ?? "google/gemini-2.5-flash";
+    const model = this.config.model ?? process.env.SUT_MODEL ?? "google/gemini-3.5-flash";
     let result: AnswerResult;
     try {
       result = await answer(
@@ -141,6 +142,7 @@ export default class NeobankAssistantProvider {
           maxToolRounds: this.config.maxToolRounds ?? 3,
           temperature: this.config.temperature ?? 0,
           ...(this.config.maxTokens !== undefined ? { maxTokens: this.config.maxTokens } : {}),
+          ...(this.config.reasoningEffort !== undefined ? { reasoningEffort: this.config.reasoningEffort } : {}),
         },
       );
     } catch (err) {
