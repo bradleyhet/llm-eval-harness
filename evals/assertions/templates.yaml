@@ -7,6 +7,7 @@
 # The two grader prompts are overridden (statement extraction, then NLI): the stock prompts let
 # the judge add preamble and inferred statements, each counted as an unsupported claim, which
 # put every human-faithful answer between 0.33 and 0.75.
+# The NLI prompt's verdict-count line was added on 2026-12-10 (#14); see README, Judge calibration.
 faithful:
   type: context-faithfulness
   threshold: 0.8

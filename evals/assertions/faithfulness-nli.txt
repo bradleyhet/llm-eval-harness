@@ -9,4 +9,4 @@ Context:
 Statements:
 {{statements|join("\n")}}
 
-Answer:
+Answer (the final line needs {{statements|length}} verdicts):
