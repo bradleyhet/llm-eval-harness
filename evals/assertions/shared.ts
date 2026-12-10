@@ -27,7 +27,11 @@ export interface ProviderMetadata {
 export interface AssertionContext {
   vars?: Record<string, unknown>;
   metadata?: ProviderMetadata;
-  providerResponse?: { output?: unknown; metadata?: ProviderMetadata };
+  /**
+   * `output` is the answer after the test's `transform`; `providerTransformedOutput` is the
+   * provider's own `{ answer, context, trace }`.
+   */
+  providerResponse?: { output?: unknown; providerTransformedOutput?: unknown; metadata?: ProviderMetadata };
 }
 
 export interface GradingResult {

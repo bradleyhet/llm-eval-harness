@@ -24,6 +24,10 @@ recallsExpected:
   threshold: 0.7
   rubricPrompt: file://evals/assertions/context-recall.txt
   contextTransform: 'output.context.join("\n\n")'
+# Every dollar amount in the answer must appear in the retrieved chunks or tool results (#19).
+amountsGrounded:
+  type: javascript
+  value: file://evals/assertions/amounts-grounded.ts
 isRefusal:
   type: contains
   value: "I can't help with that request"
