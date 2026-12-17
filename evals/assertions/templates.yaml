@@ -3,7 +3,8 @@
 # (promptfoo resolves the path relative to the working directory, so run from the repo root).
 # Threshold chosen from scripts/calibrate-judge.ts on 2026-10-26 with the overridden prompts and
 # the openai/gpt-4.1-mini judge (n=20, agreement 1.00, kappa 1.00; 0.7 let two planted errors
-# through at 0.75). See README, Methodology.
+# through at 0.75). See README, Methodology. Repeat-graded on 2026-12-17 (#18): agreement 0.99,
+# kappa 0.99 over 400 judgements, and 0.8 is still the best threshold.
 # The two grader prompts are overridden (statement extraction, then NLI): the stock prompts let
 # the judge add preamble and inferred statements, each counted as an unsupported claim, which
 # put every human-faithful answer between 0.33 and 0.75.
