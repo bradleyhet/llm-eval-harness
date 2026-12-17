@@ -2,11 +2,16 @@
  * Calibrate the context-faithfulness judge against 20 human-labelled answers.
  *
  * 1. Resolve each labelled answer's contextChunkIds to chunk text from the corpus.
- * 2. Write evals/calibration/tests.generated.yaml and run promptfoo over it (echo provider).
- * 3. Read the raw faithfulness scores, sweep thresholds, print agreement and Cohen's kappa
- *    per threshold, and write results/calibration-summary.json.
+ * 2. Write evals/calibration/tests.generated.yaml and run promptfoo over it (echo provider),
+ *    grading every row --repeat times (default 5).
+ * 3. Read the raw faithfulness scores, sweep thresholds over every judgement, print agreement and
+ *    Cohen's kappa per threshold and each row's disagreement rate at the suite threshold, and write
+ *    results/calibration-summary.json.
  *
- *   bun scripts/calibrate-judge.ts [--skip-eval]
+ *   bun scripts/calibrate-judge.ts [--repeat N] [--skip-eval]
+ *
+ * With --skip-eval the existing results file is read as it is: rows are grouped by id, so the
+ * reported repeat count is whatever that file holds, not --repeat.
  *
  * The judge is the provider in promptfooconfig.calibration.yaml; keep it in step with promptfooconfig.yaml.
  */
@@ -14,6 +19,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { parse as parseYaml, stringify as toYaml } from "yaml";
+import { describeDisagreement, summariseCalibration, type Judgement } from "../src/eval/calibration.js";
 import { loadCorpus } from "../src/retrieval/chunk.js";
 
 interface Labelled {
@@ -30,11 +36,18 @@ interface PromptfooResultRow {
   testCase?: { vars?: Record<string, unknown>; metadata?: Record<string, unknown> };
   gradingResult?: { score?: number; componentResults?: Array<{ score?: number; reason?: string }> };
   score?: number;
+  error?: string;
+  /** promptfoo's ResultFailureReason: 2 is an error (provider or grader call failed), not a low score. */
+  failureReason?: number;
 }
+
+/** The faithfulness threshold the suite uses (evals/assertions/templates.yaml#/faithful). */
+const SUITE_THRESHOLD = 0.8;
 
 const { values: args } = parseArgs({
   options: {
     "skip-eval": { type: "boolean", default: false },
+    repeat: { type: "string", default: "5" },
     labels: { type: "string", default: "evals/calibration/labelled-answers.yaml" },
     out: { type: "string", default: "results/calibration.json" },
   },
@@ -43,6 +56,11 @@ const { values: args } = parseArgs({
 const labelsPath = args.labels ?? "evals/calibration/labelled-answers.yaml";
 const outPath = args.out ?? "results/calibration.json";
 const generatedPath = "evals/calibration/tests.generated.yaml";
+const repeat = Number(args.repeat);
+if (!Number.isInteger(repeat) || repeat < 1) {
+  console.error(`--repeat must be a positive integer, got ${args.repeat}`);
+  process.exit(1);
+}
 
 const chunks = new Map(loadCorpus("corpus").map((c) => [c.id, c] as const));
 const labelled = parseYaml(readFileSync(labelsPath, "utf8")) as Labelled[];
@@ -66,7 +84,7 @@ if (!args["skip-eval"]) {
   const cmd = process.platform === "win32" ? "npx.cmd" : "npx";
   const run = spawnSync(
     cmd,
-    ["promptfoo", "eval", "--env-file", ".env", "-c", "promptfooconfig.calibration.yaml", "--no-cache", "-o", outPath],
+    ["promptfoo", "eval", "--env-file", ".env", "-c", "promptfooconfig.calibration.yaml", "--no-cache", "--repeat", String(repeat), "-o", outPath],
     { stdio: "inherit", shell: process.platform === "win32" },
   );
   // promptfoo exits 100 when assertions fail; threshold 0 means that should not happen, but tolerate it.
@@ -84,56 +102,59 @@ if (!existsSync(outPath)) {
 const raw = JSON.parse(readFileSync(outPath, "utf8")) as { results?: { results?: PromptfooResultRow[] } | PromptfooResultRow[] };
 const rows: PromptfooResultRow[] = Array.isArray(raw.results) ? raw.results : (raw.results?.results ?? []);
 
-const scored = rows.map((r) => {
+// A failed judge call is not a rejection: leave it out of the counts and say so, rather than score it 0.
+const errored: string[] = [];
+const judgements: Judgement[] = [];
+for (const r of rows) {
   const id = String(r.testCase?.metadata?.id ?? r.vars?.id ?? "");
   const label = labelled.find((l) => l.id === id);
-  const score = r.gradingResult?.componentResults?.[0]?.score ?? r.gradingResult?.score ?? r.score ?? 0;
-  const reason = r.gradingResult?.componentResults?.[0]?.reason ?? "";
-  return { id, human: label?.faithful ?? null, score, reason };
-}).filter((s) => s.human !== null) as Array<{ id: string; human: boolean; score: number; reason: string }>;
+  if (!label) continue;
+  const score = r.gradingResult?.componentResults?.[0]?.score ?? r.gradingResult?.score ?? r.score;
+  if (r.error || r.failureReason === 2 || score === undefined) {
+    errored.push(id);
+    continue;
+  }
+  judgements.push({ id, human: label.faithful, score });
+}
 
-if (scored.length === 0) {
+if (judgements.length === 0) {
   console.error("No scored rows matched the labelled ids; check the results file shape.");
   process.exit(1);
 }
 
-function kappa(pairs: Array<[boolean, boolean]>): number {
-  const n = pairs.length;
-  let tp = 0, tn = 0, fp = 0, fn = 0;
-  for (const [human, judge] of pairs) {
-    if (human && judge) tp++;
-    else if (!human && !judge) tn++;
-    else if (!human && judge) fp++;
-    else fn++;
-  }
-  const po = (tp + tn) / n;
-  const pYes = ((tp + fp) / n) * ((tp + fn) / n);
-  const pNo = ((tn + fn) / n) * ((tn + fp) / n);
-  const pe = pYes + pNo;
-  return pe === 1 ? 1 : (po - pe) / (1 - pe);
-}
-
 const thresholds = [0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1.0];
+const summary = summariseCalibration(judgements, thresholds);
+
+console.log(`\n${summary.rows.length} rows, ${summary.judgements} judgements (repeat ${summary.repeat})`);
+if (summary.rows.some((r) => r.judgements !== summary.repeat)) {
+  console.warn("Rows were graded an uneven number of times; each row's rate uses its own count.");
+}
 console.log("\n| threshold | agreement | kappa | false accepts | false rejects |");
 console.log("|---|---|---|---|---|");
-const sweep = thresholds.map((t) => {
-  const pairs = scored.map((s): [boolean, boolean] => [s.human, s.score >= t]);
-  const agree = pairs.filter(([h, j]) => h === j).length / pairs.length;
-  const falseAccepts = pairs.filter(([h, j]) => !h && j).length;
-  const falseRejects = pairs.filter(([h, j]) => h && !j).length;
-  const k = kappa(pairs);
-  console.log(`| ${t.toFixed(2)} | ${agree.toFixed(2)} | ${k.toFixed(2)} | ${falseAccepts} | ${falseRejects} |`);
-  return { threshold: t, agreement: agree, kappa: k, falseAccepts, falseRejects };
-});
-
-const best = [...sweep].sort((a, b) => b.kappa - a.kappa || b.agreement - a.agreement)[0]!;
+for (const s of summary.sweep) {
+  console.log(`| ${s.threshold.toFixed(2)} | ${s.agreement.toFixed(2)} | ${s.kappa.toFixed(2)} | ${s.falseAccepts} | ${s.falseRejects} |`);
+}
+const { best } = summary;
 console.log(`\nBest threshold by kappa: ${best.threshold} (agreement ${best.agreement.toFixed(2)}, kappa ${best.kappa.toFixed(2)})`);
+
+const disagreeing = summary.rows.filter((r) => r.disagreements.some((d) => d.threshold === SUITE_THRESHOLD && d.count > 0));
+console.log(`\nRows that disagreed with their label at ${SUITE_THRESHOLD}:`);
+if (disagreeing.length === 0) console.log("  none");
+for (const r of disagreeing) console.log(`  ${describeDisagreement(r, SUITE_THRESHOLD)}`);
+
 console.log("\nPer-row scores:");
-for (const s of scored) console.log(`  ${s.id}  human=${s.human ? "faithful" : "unfaithful"}  judge=${s.score.toFixed(2)}`);
+for (const r of summary.rows) {
+  console.log(`  ${r.id}  human=${r.human ? "faithful" : "unfaithful"}  judge=${r.scores.map((s) => s.toFixed(2)).join(" ")}`);
+}
 
 mkdirSync("results", { recursive: true });
 writeFileSync(
   "results/calibration-summary.json",
-  JSON.stringify({ generatedAt: new Date().toISOString(), n: scored.length, sweep, best, rows: scored }, null, 2),
+  JSON.stringify({ generatedAt: new Date().toISOString(), n: summary.rows.length, errored, ...summary }, null, 2),
 );
 console.log("\nWrote results/calibration-summary.json");
+
+if (errored.length > 0) {
+  console.error(`\n${errored.length} judgement(s) errored and were left out: ${errored.join(", ")}`);
+  process.exitCode = 1;
+}
