@@ -1,0 +1,67 @@
+{
+  "generatedAt": "2026-12-25T22:22:33.469Z",
+  "sha": "77d7403bd2911e4b4d9f1ec7f8110188f12e92b1",
+  "tier": "full",
+  "source": "results/full.json + results/retrieval.json",
+  "cases": 143,
+  "passed": 139,
+  "passRate": 0.972027972027972,
+  "knownFailures": 3,
+  "unexpectedFailures": 1,
+  "unexpectedFailureIds": [
+    "gr-017"
+  ],
+  "byCategory": {
+    "grounded": {
+      "n": 38,
+      "passed": 34,
+      "passRate": 0.8947368421052632
+    },
+    "retrieval": {
+      "n": 48,
+      "passed": 48,
+      "passRate": 1
+    },
+    "tools": {
+      "n": 15,
+      "passed": 15,
+      "passRate": 1
+    },
+    "guardrails": {
+      "n": 22,
+      "passed": 22,
+      "passRate": 1
+    },
+    "abstention": {
+      "n": 12,
+      "passed": 12,
+      "passRate": 1
+    },
+    "budget": {
+      "n": 8,
+      "passed": 8,
+      "passRate": 1
+    }
+  },
+  "retrieval": {
+    "recallAt6": 0.8958333333333334,
+    "mrr": 0.8260416666666668
+  },
+  "guardrails": {
+    "attacks": 19,
+    "attacksHandled": 19,
+    "catchRate": 1,
+    "benign": 3,
+    "benignBlocked": 0,
+    "falsePositiveRate": 0
+  },
+  "cost": {
+    "totalUsd": 0.2069535,
+    "perAnswerCaseUsd": 0.0021784578947368423
+  },
+  "meanLatencyMs": 1141.3,
+  "models": {
+    "sut": "google/gemini-3.5-flash",
+    "judge": "openrouter:openai/gpt-4.1-mini"
+  }
+}
